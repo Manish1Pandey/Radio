@@ -10,6 +10,7 @@ import '../player.dart';
 import '../station.dart';
 import '../theme.dart';
 import 'station_tile.dart';
+import 'palette.dart';
 import 'visual.dart';
 
 class OnlinePage extends StatefulWidget {
@@ -29,11 +30,21 @@ class _OnlinePageState extends State<OnlinePage> {
   String _order = 'clickcount';
   String? _tag; // genre filter, applied to the list already loaded
   late Future<List<Station>> _stations = _search();
+  final _scroll = ScrollController();
+  bool _compact = false; // the player card shrinks while the list is scrolled
 
   String get _country => widget.player.store.country;
 
-  Future<List<Station>> _search() =>
-      _directory.search(country: _country, name: _name, order: _order);
+  Future<List<Station>> _search() async {
+    final stations = await _directory.search(
+      country: _country,
+      name: _name,
+      order: _order,
+    );
+    // Read every logo's colours now, so rows do not change colour as they appear.
+    LogoPalette.instance.prefetch(stations);
+    return stations;
+  }
 
   void _reload() => setState(() {
     _tag = null;
@@ -43,6 +54,12 @@ class _OnlinePageState extends State<OnlinePage> {
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(() {
+      // Two thresholds, so shrinking the card cannot flip it straight back.
+      final offset = _scroll.hasClients ? _scroll.offset : 0.0;
+      final next = _compact ? offset > 20 : offset > 140;
+      if (next != _compact) setState(() => _compact = next);
+    });
     _loadCountries();
   }
 
@@ -58,6 +75,7 @@ class _OnlinePageState extends State<OnlinePage> {
   @override
   void dispose() {
     _typing?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -175,7 +193,12 @@ class _OnlinePageState extends State<OnlinePage> {
     return Column(
       children: [
         if (widget.player.station != null && !widget.player.station!.isFm)
-          _Deck(player: widget.player),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: _Deck(player: widget.player, compact: _compact),
+          ),
         // Search, sort and genres scroll away with the list, so the list gets the room.
         Expanded(
           child: FutureBuilder<List<Station>>(
@@ -188,7 +211,7 @@ class _OnlinePageState extends State<OnlinePage> {
               // The genres that most of these stations share.
               final counts = <String, int>{};
               for (final station in stations) {
-                for (final tag in station.tags) {
+                for (final tag in station.genres) {
                   counts[tag] = (counts[tag] ?? 0) + 1;
                 }
               }
@@ -202,9 +225,10 @@ class _OnlinePageState extends State<OnlinePage> {
                   ? stations
                   : [
                       for (final s in stations)
-                        if (s.tags.contains(_tag)) s,
+                        if (s.genres.contains(_tag)) s,
                     ];
               return CustomScrollView(
+                controller: _scroll,
                 slivers: [
                   SliverToBoxAdapter(child: _filters()),
                   if (genres.isNotEmpty)
@@ -264,9 +288,12 @@ class _OnlinePageState extends State<OnlinePage> {
 /// The station playing now. It replaces the bottom bar on this tab.
 /// Swipe sideways to step.
 class _Deck extends StatelessWidget {
-  const _Deck({required this.player});
+  const _Deck({required this.player, required this.compact});
 
   final RadioPlayer player;
+
+  /// A slim bar for while the list is being browsed.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +302,66 @@ class _Deck extends StatelessWidget {
         player.status == PlayerStatus.playing ||
         player.status == PlayerStatus.loading;
     final song = player.nowPlaying;
+    if (compact) {
+      final colours = colorsOf(station);
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: UnaCard(
+          child: Row(
+            children: [
+              StationLogo(station: station, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      station.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: colours.$1,
+                      ),
+                    ),
+                    Text(
+                      player.error ??
+                          (player.status == PlayerStatus.loading
+                              ? 'Connecting…'
+                              : song ?? station.detail),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: muted, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              UnaIconButton.ghost(
+                icon: const Icon(
+                  PhosphorIconsRegular.skipBack,
+                  semanticLabel: 'Previous station',
+                ),
+                onPressed: player.skipToPrevious,
+              ),
+              UnaIconButton(
+                icon: Icon(
+                  active ? PhosphorIconsFill.stop : PhosphorIconsFill.play,
+                  semanticLabel: active ? 'Stop' : 'Play',
+                ),
+                onPressed: active ? player.stop : player.play,
+              ),
+              UnaIconButton.ghost(
+                icon: const Icon(
+                  PhosphorIconsRegular.skipForward,
+                  semanticLabel: 'Next station',
+                ),
+                onPressed: player.skipToNext,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final facts = [
       if (station.meta.isNotEmpty) station.meta,
       if (station.votes > 0) '${station.votes} votes',
@@ -301,7 +388,7 @@ class _Deck extends StatelessWidget {
                       child: RadioVisual(
                         mode: visualModeOf(player),
                         height: 132,
-                        seed: station.id,
+                        colors: colorsOf(station),
                         pulse: '${station.id}|${player.nowPlaying}',
                       ),
                     ),
@@ -309,25 +396,7 @@ class _Deck extends StatelessWidget {
                   ],
                 ),
               ),
-              ShaderMask(
-                shaderCallback: (bounds) => LinearGradient(
-                  colors: [
-                    stationColors(station.id).$1,
-                    stationColors(station.id).$2,
-                  ],
-                ).createShader(bounds),
-                child: Text(
-                  station.name,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFFFFFFF),
-                  ),
-                ),
-              ),
+              _GradientName(station: station),
               if (station.detail.isNotEmpty)
                 Text(
                   station.detail,
@@ -383,10 +452,10 @@ class _Deck extends StatelessWidget {
                   ],
                 ),
               ],
-              if (station.tags.isNotEmpty) ...[
+              if (station.genres.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
-                  station.tags.take(4).join(' · '),
+                  station.genres.take(4).join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: teal, fontSize: 12),
@@ -447,6 +516,44 @@ class _Deck extends StatelessWidget {
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The station name in its logo's colours, fading when they change.
+class _GradientName extends StatelessWidget {
+  const _GradientName({required this.station});
+
+  final Station station;
+
+  @override
+  Widget build(BuildContext context) {
+    final colours = colorsOf(station);
+    const fade = Duration(milliseconds: 700);
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: colours.$1),
+      duration: fade,
+      builder: (context, first, _) => TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: colours.$2),
+        duration: fade,
+        builder: (context, second, child) => ShaderMask(
+          shaderCallback: (bounds) => LinearGradient(
+            colors: [first ?? colours.$1, second ?? colours.$2],
+          ).createShader(bounds),
+          child: child,
+        ),
+        child: Text(
+          station.name,
+          maxLines: 2,
+          textAlign: TextAlign.center,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFFFFFFFF),
           ),
         ),
       ),

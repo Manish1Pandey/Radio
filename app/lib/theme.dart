@@ -11,9 +11,9 @@ const muted = Color(0xFF8B93A7);
 const accent = LinearGradient(colors: [teal, violet]);
 
 UnaThemeData radioTheme() => UnaThemeData(
-      brightness: Brightness.dark,
-      colorScheme: UnaColorScheme.fromSeed(teal, brightness: Brightness.dark)
-          .copyWith(
+  brightness: Brightness.dark,
+  colorScheme: UnaColorScheme.fromSeed(teal, brightness: Brightness.dark)
+      .copyWith(
         background: background,
         card: surface,
         popover: surface,
@@ -22,5 +22,5 @@ UnaThemeData radioTheme() => UnaThemeData(
         primaryForeground: background,
         mutedForeground: muted,
       ),
-      textTheme: UnaTextTheme(family: 'Manrope'),
-    );
+  textTheme: UnaTextTheme(family: 'Manrope'),
+);

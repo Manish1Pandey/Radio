@@ -75,20 +75,22 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
   // list, kept connected and silent so that stepping to them is instant.
   final _slots = List.generate(
     _window * 2 + 1,
-    (_) => _Slot(AudioPlayer(
-      // The app handles focus itself, so silent neighbours cannot pause each other.
-      handleInterruptions: false,
-      handleAudioSessionActivation: false,
-      // Live radio: start after one second of audio instead of two and a half.
-      audioLoadConfiguration: const AudioLoadConfiguration(
-        androidLoadControl: AndroidLoadControl(
-          minBufferDuration: Duration(seconds: 20),
-          maxBufferDuration: Duration(seconds: 30),
-          bufferForPlaybackDuration: Duration(seconds: 1),
-          bufferForPlaybackAfterRebufferDuration: Duration(seconds: 2),
+    (_) => _Slot(
+      AudioPlayer(
+        // The app handles focus itself, so silent neighbours cannot pause each other.
+        handleInterruptions: false,
+        handleAudioSessionActivation: false,
+        // Live radio: start after one second of audio instead of two and a half.
+        audioLoadConfiguration: const AudioLoadConfiguration(
+          androidLoadControl: AndroidLoadControl(
+            minBufferDuration: Duration(seconds: 20),
+            maxBufferDuration: Duration(seconds: 30),
+            bufferForPlaybackDuration: Duration(seconds: 1),
+            bufferForPlaybackAfterRebufferDuration: Duration(seconds: 2),
+          ),
         ),
       ),
-    )),
+    ),
   );
   _Slot? _active;
   List<Station> _queue = const [];
@@ -114,7 +116,9 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     // just_audio handles calls and unplugging itself; FM has to be told.
     // Radio does not resume by itself: a call or another app stops it.
     session.interruptionEventStream.listen((event) {
-      if (event.begin && event.type != AudioInterruptionType.duck && _wanted) stop();
+      if (event.begin && event.type != AudioInterruptionType.duck && _wanted) {
+        stop();
+      }
     });
     session.becomingNoisyEventStream.listen((_) {
       if (_wanted) stop();
@@ -124,7 +128,12 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
   Future<void> playStation(Station next, {List<Station>? queue}) async {
     if (scanning) return;
     onStart?.call();
-    if (queue != null) _queue = [for (final item in queue) if (!item.isFm) item];
+    if (queue != null) {
+      _queue = [
+        for (final item in queue)
+          if (!item.isFm) item,
+      ];
+    }
     final request = ++_request;
     station = next;
     error = null;
@@ -132,10 +141,13 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     nowPlaying = null;
     _publishItem();
     // A ready neighbour starts at once, so there is nothing to announce.
-    final ready = !next.isFm &&
-        _slots.any((slot) =>
-            slot.station?.id == next.id &&
-            slot.player.processingState == ProcessingState.ready);
+    final ready =
+        !next.isFm &&
+        _slots.any(
+          (slot) =>
+              slot.station?.id == next.id &&
+              slot.player.processingState == ProcessingState.ready,
+        );
     if (ready) {
       notifyListeners();
     } else {
@@ -167,7 +179,9 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     final loaded = slot != null;
     slot ??= _freeSlot(wanted, next.id);
     final previous = _active;
-    if (previous != null && previous != slot) await previous.player.setVolume(0);
+    if (previous != null && previous != slot) {
+      await previous.player.setVolume(0);
+    }
     _active = slot;
     if (!loaded) {
       slot.station = next;
@@ -194,7 +208,8 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     final result = <Station>[];
     for (var step = 1; step <= _window; step++) {
       for (final index in [at + step, at - step]) {
-        final item = _queue[(index % _queue.length + _queue.length) % _queue.length];
+        final item =
+            _queue[(index % _queue.length + _queue.length) % _queue.length];
         if (item.id != around.id && !result.any((have) => have.id == item.id)) {
           result.add(item);
         }
@@ -204,12 +219,12 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
   }
 
   _Slot _freeSlot(Set<String> wanted, String keep) => _slots.firstWhere(
-        (slot) =>
-            slot != _active &&
-            (slot.station == null ||
-                (!wanted.contains(slot.station!.id) && slot.station!.id != keep)),
-        orElse: () => _slots.firstWhere((slot) => slot != _active),
-      );
+    (slot) =>
+        slot != _active &&
+        (slot.station == null ||
+            (!wanted.contains(slot.station!.id) && slot.station!.id != keep)),
+    orElse: () => _slots.firstWhere((slot) => slot != _active),
+  );
 
   String? _retriedFor;
 
@@ -221,7 +236,8 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     final wanted = _background ? const <Station>[] : _neighbours(current);
     if (run != _preloadRun) return;
     for (final slot in _slots) {
-      if (slot != _active && !wanted.any((item) => item.id == slot.station?.id)) {
+      if (slot != _active &&
+          !wanted.any((item) => item.id == slot.station?.id)) {
         slot.station = null;
         await slot.player.stop();
       }
@@ -230,7 +246,9 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     final loading = <Future<void>>[];
     for (final item in wanted) {
       if (_slots.any((slot) => slot.station?.id == item.id)) continue;
-      final slot = _slots.where((s) => s != _active && s.station == null).firstOrNull;
+      final slot = _slots
+          .where((s) => s != _active && s.station == null)
+          .firstOrNull;
       if (slot == null) break;
       slot.station = item;
       loading.add(_connect(slot, item, current));
@@ -247,7 +265,9 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
       if (slot.station?.id != item.id) return;
       unawaited(slot.player.play());
     } catch (_) {
-      if (slot.station?.id == item.id) slot.station = null; // loads normally when chosen
+      if (slot.station?.id == item.id) {
+        slot.station = null; // loads normally when chosen
+      }
       // Try once more shortly: a busy stream often answers the second time.
       if (_retriedFor != current.id) {
         _retriedFor = current.id;
@@ -376,7 +396,10 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
         : store.favourites.where((item) => !item.isFm).toList();
     if (list.isEmpty) return;
     final at = list.indexWhere((item) => item.id == station?.id);
-    await playStation(list[(at + step + list.length) % list.length], queue: list);
+    await playStation(
+      list[(at + step + list.length) % list.length],
+      queue: list,
+    );
   }
 
   void _setNow(String? title) {
@@ -393,16 +416,18 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     final now = station;
     if (now == null) return;
     final logo = Uri.tryParse(now.logo);
-    mediaItem.add(MediaItem(
-      id: now.id,
-      title: nowPlaying ?? now.title,
-      artist: nowPlaying != null
-          ? now.name
-          : now.isFm
-              ? 'FM radio'
-              : now.detail,
-      artUri: logo != null && logo.hasScheme ? logo : null,
-    ));
+    mediaItem.add(
+      MediaItem(
+        id: now.id,
+        title: nowPlaying ?? now.title,
+        artist: nowPlaying != null
+            ? now.name
+            : now.isFm
+            ? 'FM radio'
+            : now.detail,
+        artUri: logo != null && logo.hasScheme ? logo : null,
+      ),
+    );
   }
 
   void _fail(String message) {
@@ -416,18 +441,20 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
   void _set(PlayerStatus next) {
     status = next;
     final active = next == PlayerStatus.playing || next == PlayerStatus.loading;
-    playbackState.add(PlaybackState(
-      controls: [
-        MediaControl.skipToPrevious,
-        active ? MediaControl.pause : MediaControl.play,
-        MediaControl.skipToNext,
-      ],
-      androidCompactActionIndices: const [0, 1, 2],
-      processingState: next == PlayerStatus.loading
-          ? AudioProcessingState.loading
-          : AudioProcessingState.ready,
-      playing: active,
-    ));
+    playbackState.add(
+      PlaybackState(
+        controls: [
+          MediaControl.skipToPrevious,
+          active ? MediaControl.pause : MediaControl.play,
+          MediaControl.skipToNext,
+        ],
+        androidCompactActionIndices: const [0, 1, 2],
+        processingState: next == PlayerStatus.loading
+            ? AudioProcessingState.loading
+            : AudioProcessingState.ready,
+        playing: active,
+      ),
+    );
     notifyListeners();
   }
 }

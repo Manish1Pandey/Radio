@@ -18,10 +18,12 @@ class Directory {
     Object? failure;
     for (final host in _hosts) {
       try {
-        final response = await http.get(
-          Uri.https(host, path, query),
-          headers: const {'User-Agent': 'RadioApp/1.0'},
-        ).timeout(const Duration(seconds: 12));
+        final response = await http
+            .get(
+              Uri.https(host, path, query),
+              headers: const {'User-Agent': 'RadioApp/1.0'},
+            )
+            .timeout(const Duration(seconds: 12));
         if (response.statusCode == 200) {
           return jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
         }
@@ -50,13 +52,15 @@ class Directory {
     String text(Object? value) => value is String ? value.trim() : '';
     return [
       for (final row in rows.cast<Map<String, dynamic>>())
-        if (text(row['url_resolved']).isNotEmpty && text(row['name']).isNotEmpty)
+        if (text(row['url_resolved']).isNotEmpty &&
+            text(row['name']).isNotEmpty)
           Station.online(
             name: text(row['name']),
             url: text(row['url_resolved']),
-            detail: [text(row['language']), text(row['state'])]
-                .where((part) => part.isNotEmpty)
-                .join(' · '),
+            detail: [
+              text(row['language']),
+              text(row['state']),
+            ].where((part) => part.isNotEmpty).join(' · '),
             logo: text(row['favicon']),
             tags: [
               for (final tag in text(row['tags']).split(','))
@@ -78,7 +82,8 @@ class Directory {
             row['name'] is String)
           row['iso_3166_1'] as String: row['name'] as String,
     };
-    return [for (final entry in byCode.entries) (code: entry.key, name: entry.value)]
-      ..sort((a, b) => a.name.compareTo(b.name));
+    return [
+      for (final entry in byCode.entries) (code: entry.key, name: entry.value),
+    ]..sort((a, b) => a.name.compareTo(b.name));
   }
 }

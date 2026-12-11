@@ -23,21 +23,6 @@ VisualMode visualModeOf(RadioPlayer player) {
 
 const _red = Color(0xFFFF6B6B);
 
-/// Two colours that belong to one station, the same every time. Stations
-/// without a seed (FM, Nearby) keep the app's own teal and violet.
-(Color, Color) stationColors(String? seed) {
-  if (seed == null || seed.isEmpty) return (teal, violet);
-  var hash = 17;
-  for (final unit in seed.codeUnits) {
-    hash = (hash * 31 + unit) & 0x7fffffff;
-  }
-  final hue = (hash % 360).toDouble();
-  return (
-    HSLColor.fromAHSL(1, hue, 0.85, 0.58).toColor(),
-    HSLColor.fromAHSL(1, (hue + 70) % 360, 0.8, 0.62).toColor(),
-  );
-}
-
 class _Dot {
   _Dot(Random random)
     : orbit = 0.5 + random.nextDouble() * 0.5,
@@ -61,8 +46,10 @@ List<_Dot> _makeField() {
 /// A neon radar-and-rings display drawn straight onto the canvas.
 class RadioVisualGame extends FlameGame {
   VisualMode mode = VisualMode.idle;
-  Color colorA = teal;
+  Color colorA = teal; // where the colours are heading
   Color colorB = violet;
+  Color _shownA = teal; // what is drawn now: it eases towards the target
+  Color _shownB = violet;
   double _burst = 1; // 0 to 1 while a shockwave is travelling out
 
   /// Sends a ring outwards: a new song, or a station coming on air.
@@ -124,11 +111,11 @@ class RadioVisualGame extends FlameGame {
 
   /// Rebuilds the two gradients only when the colours change.
   void _prepare(bool failed) {
-    final key = (colorA, colorB, failed);
+    final key = (_shownA, _shownB, failed);
     if (_shaderKey == key) return;
     _shaderKey = key;
-    final a = failed ? _red : colorA;
-    final b = failed ? _red : colorB;
+    final a = failed ? _red : _shownA;
+    final b = failed ? _red : _shownB;
     final mid = Color.lerp(a, b, 0.5)!;
     final edge = Color.lerp(a, b, 0.1)!;
     _glow.shader = RadialGradient(
@@ -148,6 +135,8 @@ class RadioVisualGame extends FlameGame {
   void update(double dt) {
     super.update(dt);
     _time += dt;
+    _shownA = _ease(_shownA, colorA, dt);
+    _shownB = _ease(_shownB, colorB, dt);
     if (_burst < 1) _burst = min(1.0, _burst + dt * 0.9);
     final target = switch (mode) {
       VisualMode.playing =>
@@ -168,11 +157,22 @@ class RadioVisualGame extends FlameGame {
     }
   }
 
+  /// A colour change fades in over about a second instead of jumping.
+  Color _ease(Color from, Color to, double dt) {
+    final next = Color.lerp(from, to, min(1.0, dt * 4))!;
+    bool near(double a, double b) => (a - b).abs() < 0.01;
+    return near(next.r, to.r) && near(next.g, to.g) && near(next.b, to.b)
+        ? to
+        : next;
+  }
+
   /// False once nothing moves any more, so the last picture can simply be held.
   bool get needsFrames =>
       !((mode == VisualMode.idle || mode == VisualMode.error) &&
           _energy < 0.01 &&
-          _burst >= 1);
+          _burst >= 1) ||
+      _shownA != colorA ||
+      _shownB != colorB;
 
   @override
   void render(Canvas canvas) {
@@ -183,7 +183,7 @@ class RadioVisualGame extends FlameGame {
     final failed = mode == VisualMode.error;
     final live = mode != VisualMode.idle && !failed;
     Color tone(double t) =>
-        failed ? _red : Color.lerp(colorA, colorB, t.clamp(0.0, 1.0))!;
+        failed ? _red : Color.lerp(_shownA, _shownB, t.clamp(0.0, 1.0))!;
 
     // Soft glow behind the logo. The shader is built once and only scaled.
     _prepare(failed);
@@ -351,12 +351,12 @@ class RadioVisual extends StatefulWidget {
     required this.mode,
     this.level = -1,
     this.height = 124,
-    this.seed,
+    this.colors,
     this.pulse,
   });
 
-  /// Picks this display's colours. The same seed always gives the same colours.
-  final String? seed;
+  /// This display's two colours. Without them it uses the app's teal and violet.
+  final (Color, Color)? colors;
 
   /// A ring is sent out each time this value changes.
   final Object? pulse;
@@ -407,7 +407,7 @@ class _RadioVisualState extends State<RadioVisual> {
   }
 
   void _apply() {
-    final colors = stationColors(widget.seed);
+    final colors = widget.colors ?? (teal, violet);
     _game.colorA = colors.$1;
     _game.colorB = colors.$2;
     _game.level = widget.level;

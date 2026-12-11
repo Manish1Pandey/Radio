@@ -36,9 +36,9 @@ class Internet extends ChangeNotifier {
 
   /// Channels on air, minus broadcasters this person has blocked.
   List<api.LiveChannel> get channels => [
-        for (final channel in _live)
-          if (!store.blockedBroadcasters.contains(channel.broadcasterId)) channel,
-      ];
+    for (final channel in _live)
+      if (!store.blockedBroadcasters.contains(channel.broadcasterId)) channel,
+  ];
 
   // Session
   Room? _room;
@@ -54,7 +54,10 @@ class Internet extends ChangeNotifier {
     var id = store.deviceId;
     if (id.isEmpty) {
       final random = Random.secure();
-      id = List.generate(24, (_) => random.nextInt(16).toRadixString(16)).join();
+      id = List.generate(
+        24,
+        (_) => random.nextInt(16).toRadixString(16),
+      ).join();
       store.deviceId = id;
     }
     return id;
@@ -112,7 +115,10 @@ class Internet extends ChangeNotifier {
     await stopListening();
     try {
       final ticket = await _client!.channel.broadcast(_device, channel, name);
-      await Background.start('Broadcasting on channel $channel', microphone: true);
+      await Background.start(
+        'Broadcasting on channel $channel',
+        microphone: true,
+      );
       final room = await _join(ticket, talk: true);
       await room.localParticipant?.setMicrophoneEnabled(true);
       liveChannel = channel;
@@ -139,8 +145,10 @@ class Internet extends ChangeNotifier {
     notifyListeners();
     try {
       final ticket = await _client!.channel.listen(_device, channel.number);
-      await Background.start('Listening to channel ${channel.number}',
-          microphone: false);
+      await Background.start(
+        'Listening to channel ${channel.number}',
+        microphone: false,
+      );
       await _join(ticket, talk: false);
       await AudioManager.instance.setSpeakerOutputPreferred(true);
     } catch (failure) {
@@ -182,7 +190,11 @@ class Internet extends ChangeNotifier {
   Future<void> report(api.LiveChannel channel) async {
     try {
       await _client!.channel.report(
-          _device, channel.number, channel.broadcasterId, 'Reported by a listener');
+        _device,
+        channel.number,
+        channel.broadcasterId,
+        'Reported by a listener',
+      );
       notice = 'Reported. Thank you.';
     } catch (failure) {
       error = _say(failure);

@@ -90,17 +90,22 @@ class Nearby extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final discovery = await startDiscovery(_serviceType,
-          autoResolve: true, ipLookupType: IpLookupType.v4);
+      final discovery = await startDiscovery(
+        _serviceType,
+        autoResolve: true,
+        ipLookupType: IpLookupType.v4,
+      );
       _discovery = discovery;
       discovery.addServiceListener((service, status) {
         if (status == ServiceStatus.found) {
           _add(service);
         } else {
-          _found.removeWhere((key, channel) =>
-              channel.port == service.port &&
-              channel.number.toString() == _text(service, 'channel') &&
-              channel.id == _text(service, 'id'));
+          _found.removeWhere(
+            (key, channel) =>
+                channel.port == service.port &&
+                channel.number.toString() == _text(service, 'channel') &&
+                channel.id == _text(service, 'id'),
+          );
         }
         notifyListeners();
       });
@@ -166,22 +171,29 @@ class Nearby extends ChangeNotifier {
       final server = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
       _server = server;
       server.listen(_accept);
-      _registration = await register(Service(
-        name: 'Radio $channel',
-        type: _serviceType,
-        port: server.port,
-        txt: {
-          'id': Uint8List.fromList(utf8.encode(_id)),
-          'channel': Uint8List.fromList(utf8.encode('$channel')),
-          'name': Uint8List.fromList(utf8.encode(name)),
-        },
-      ));
-      await Background.start('Broadcasting on channel $channel', microphone: true);
-      final stream = await _recorder.startStream(const RecordConfig(
-        encoder: AudioEncoder.pcm16bits,
-        sampleRate: _sampleRate,
-        numChannels: 1,
-      ));
+      _registration = await register(
+        Service(
+          name: 'Radio $channel',
+          type: _serviceType,
+          port: server.port,
+          txt: {
+            'id': Uint8List.fromList(utf8.encode(_id)),
+            'channel': Uint8List.fromList(utf8.encode('$channel')),
+            'name': Uint8List.fromList(utf8.encode(name)),
+          },
+        ),
+      );
+      await Background.start(
+        'Broadcasting on channel $channel',
+        microphone: true,
+      );
+      final stream = await _recorder.startStream(
+        const RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: _sampleRate,
+          numChannels: 1,
+        ),
+      );
       _mic = stream.listen(_onAudio);
       liveChannel = channel;
     } on NearbyException catch (failure) {
@@ -203,7 +215,12 @@ class Nearby extends ChangeNotifier {
       client.destroy();
     }
 
-    client.listen((_) {}, onDone: drop, onError: (e) => drop(e), cancelOnError: true);
+    client.listen(
+      (_) {},
+      onDone: drop,
+      onError: (e) => drop(e),
+      cancelOnError: true,
+    );
     notifyListeners();
   }
 
@@ -218,7 +235,8 @@ class Nearby extends ChangeNotifier {
     final rms = count == 0 ? 0.0 : sqrt(sum / count) / 32768;
     level = (rms * 4).clamp(0.0, 1.0);
     final now = DateTime.now();
-    final redraw = now.difference(_lastMeter) > const Duration(milliseconds: 100);
+    final redraw =
+        now.difference(_lastMeter) > const Duration(milliseconds: 100);
     if (redraw) _lastMeter = now;
     for (final client in _clients.keys.toList()) {
       // A slow listener skips audio instead of building up a delay.
@@ -233,7 +251,9 @@ class Nearby extends ChangeNotifier {
   }
 
   Future<void> stopBroadcast() async {
-    if (!live && _server == null && _mic == null && _registration == null) return;
+    if (!live && _server == null && _mic == null && _registration == null) {
+      return;
+    }
     liveChannel = null;
     level = 0;
     await _mic?.cancel();
@@ -265,16 +285,21 @@ class Nearby extends ChangeNotifier {
     tuned = channel;
     notifyListeners();
     try {
-      final link = await Socket.connect(channel.host, channel.port,
-          timeout: const Duration(seconds: 8));
+      final link = await Socket.connect(
+        channel.host,
+        channel.port,
+        timeout: const Duration(seconds: 8),
+      );
       if (run != _run) {
         link.destroy();
         return;
       }
       link.setOption(SocketOption.tcpNoDelay, true);
       _link = link;
-      await Background.start('Listening to channel ${channel.number}',
-          microphone: false);
+      await Background.start(
+        'Listening to channel ${channel.number}',
+        microphone: false,
+      );
       if (run != _run) return;
       await FlutterPcmSound.setup(sampleRate: _sampleRate, channelCount: 1);
       if (run != _run) {
@@ -353,11 +378,13 @@ class Nearby extends ChangeNotifier {
       }
     }
     final data = out.takeBytes();
-    FlutterPcmSound.feed(PcmArrayInt16(
-      bytes: data.isEmpty
-          ? ByteData(_sampleRate ~/ 40 * 2) // a short gap of silence
-          : data.buffer.asByteData(data.offsetInBytes, data.lengthInBytes),
-    ));
+    FlutterPcmSound.feed(
+      PcmArrayInt16(
+        bytes: data.isEmpty
+            ? ByteData(_sampleRate ~/ 40 * 2) // a short gap of silence
+            : data.buffer.asByteData(data.offsetInBytes, data.lengthInBytes),
+      ),
+    );
   }
 
   Future<void> _lost(String message, int run) async {

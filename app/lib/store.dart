@@ -8,14 +8,14 @@ import 'station.dart';
 /// Favourites, scan results and last choices, kept on the phone.
 class Store extends ChangeNotifier {
   Store(this._prefs)
-      : favourites = [
-          for (final item in _prefs.getStringList('favourites') ?? <String>[])
-            ?_readStation(item),
-        ],
-        scanned = [
-          for (final item in _prefs.getStringList('scanned') ?? <String>[])
-            ?int.tryParse(item),
-        ];
+    : favourites = [
+        for (final item in _prefs.getStringList('favourites') ?? <String>[])
+          ?_readStation(item),
+      ],
+      scanned = [
+        for (final item in _prefs.getStringList('scanned') ?? <String>[])
+          ?int.tryParse(item),
+      ];
 
   static Station? _readStation(String item) {
     try {

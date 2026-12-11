@@ -12,11 +12,14 @@ import 'ui/fm_page.dart';
 import 'ui/internet_page.dart';
 import 'ui/nearby_page.dart';
 import 'ui/online_page.dart';
+import 'ui/palette.dart';
 import 'ui/station_tile.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = Store(await SharedPreferences.getInstance());
+  await LogoPalette.instance.restore();
+  LogoPalette.instance.prefetch(store.favourites);
   final player = await AudioService.init(
     builder: () => RadioPlayer(store),
     config: const AudioServiceConfig(
@@ -96,6 +99,7 @@ class _HomeState extends State<Home> {
             player.store,
             widget.nearby,
             widget.internet,
+            LogoPalette.instance,
           ]),
           builder: (context, _) => Column(
             children: [

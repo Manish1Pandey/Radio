@@ -5,7 +5,7 @@ import 'package:una/una.dart';
 import '../player.dart';
 import '../station.dart';
 import '../theme.dart';
-import 'visual.dart';
+import 'palette.dart';
 
 /// The station's logo, or a plain icon when it has none or it cannot load.
 class StationLogo extends StatelessWidget {
@@ -98,16 +98,16 @@ class StationTile extends StatelessWidget {
     ];
     return UnaListTile(
       title: Text(station.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: lines.isEmpty && station.tags.isEmpty
+      subtitle: lines.isEmpty && station.genres.isEmpty
           ? null
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final text in lines)
                   Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
-                if (station.tags.isNotEmpty)
+                if (station.genres.isNotEmpty)
                   Text(
-                    station.tags.take(3).join(' · '),
+                    station.genres.take(3).join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: teal, fontSize: 12),
@@ -118,9 +118,7 @@ class StationTile extends StatelessWidget {
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
           border: Border.all(
-            color: current
-                ? stationColors(station.id).$1
-                : const Color(0x00000000),
+            color: current ? colorsOf(station).$1 : const Color(0x00000000),
             width: 2,
           ),
           borderRadius: BorderRadius.circular(12),

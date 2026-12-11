@@ -89,8 +89,12 @@ class Fm {
     final process = _process;
     if (process == null) throw const FmException('FM is off.');
     final reply = _lines.stream
-        .firstWhere((line) =>
-            line.startsWith(expect) || line == 'exit' || line.startsWith('error '))
+        .firstWhere(
+          (line) =>
+              line.startsWith(expect) ||
+              line == 'exit' ||
+              line.startsWith('error '),
+        )
         .timeout(timeout);
     process.stdin.writeln(command);
     try {
@@ -111,8 +115,11 @@ class Fm {
 
   /// Returns the next frequency with a station.
   Future<int> seek({required bool up}) async {
-    final line = await _send('seek ${up ? 'up' : 'down'}', 'event found',
-        const Duration(seconds: 20));
+    final line = await _send(
+      'seek ${up ? 'up' : 'down'}',
+      'event found',
+      const Duration(seconds: 20),
+    );
     return int.parse(line.split(' ').last);
   }
 
@@ -131,9 +138,12 @@ class Fm {
     } catch (_) {
       // The controller already ended.
     }
-    await process.exitCode.timeout(const Duration(seconds: 5), onTimeout: () {
-      process.kill();
-      return -1;
-    });
+    await process.exitCode.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {
+        process.kill();
+        return -1;
+      },
+    );
   }
 }
