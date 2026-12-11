@@ -91,16 +91,21 @@ class _HomeState extends State<Home> {
     return UnaScaffold(
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: Listenable.merge([player, player.store, widget.nearby, widget.internet]),
+          listenable: Listenable.merge([
+            player,
+            player.store,
+            widget.nearby,
+            widget.internet,
+          ]),
           builder: (context, _) => Column(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: UnaSegmentedControl<int>(
                   segments: const [
-                    UnaSegment(value: 0, label: Text('FM')),
-                    UnaSegment(value: 1, label: Text('Online')),
-                    UnaSegment(value: 2, label: Text('Favourites')),
+                    UnaSegment(value: 0, label: Text('Online')),
+                    UnaSegment(value: 1, label: Text('FM')),
+                    UnaSegment(value: 2, label: Text('Saved')),
                     UnaSegment(value: 3, label: Text('Nearby')),
                     UnaSegment(value: 4, label: Text('Internet')),
                   ],
@@ -112,16 +117,25 @@ class _HomeState extends State<Home> {
                 // Kept alive so the online search survives tab changes.
                 child: IndexedStack(
                   index: _tab,
+                  // Tabs you cannot see stop animating, so spinners there cost nothing.
                   children: [
-                    FmPage(player: player),
-                    OnlinePage(player: player),
-                    _Favourites(player: player),
-                    NearbyPage(nearby: widget.nearby, store: player.store),
-                    InternetPage(internet: widget.internet, store: player.store),
+                    for (final (index, page) in [
+                      OnlinePage(player: player),
+                      FmPage(player: player),
+                      _Favourites(player: player),
+                      NearbyPage(nearby: widget.nearby, store: player.store),
+                      InternetPage(
+                        internet: widget.internet,
+                        store: player.store,
+                      ),
+                    ].indexed)
+                      TickerMode(enabled: index == _tab, child: page),
                   ],
                 ),
               ),
-              if (player.station != null || player.error != null)
+              // The Online tab has its own player card, so the bar would repeat it.
+              if ((player.station != null || player.error != null) &&
+                  !(_tab == 0 && player.station?.isFm == false))
                 _NowPlaying(player: player),
             ],
           ),
@@ -141,8 +155,10 @@ class _Favourites extends StatelessWidget {
     final favourites = player.store.favourites;
     if (favourites.isEmpty) {
       return const Center(
-        child: Text('Tap the heart on a station to keep it here.',
-            style: TextStyle(color: muted)),
+        child: Text(
+          'Tap the heart on a station to keep it here.',
+          style: TextStyle(color: muted),
+        ),
       );
     }
     return ListView(
@@ -163,7 +179,8 @@ class _NowPlaying extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final station = player.station;
-    final active = player.status == PlayerStatus.playing ||
+    final active =
+        player.status == PlayerStatus.playing ||
         player.status == PlayerStatus.loading;
     final state = switch (player.status) {
       PlayerStatus.loading => 'Connecting…',
@@ -179,12 +196,15 @@ class _NowPlaying extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(station?.title ?? 'Radio',
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    station?.title ?? 'Radio',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   Semantics(
                     liveRegion: true,
                     child: Text(
-                      player.error ?? state,
+                      player.error ?? player.nowPlaying ?? state,
                       maxLines: 2,
                       style: TextStyle(
                         fontSize: 13,

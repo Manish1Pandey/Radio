@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -34,6 +35,10 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
           _set(PlayerStatus.loading);
         }
       });
+      // Many stations send the song or show that is on air.
+      slot.player.icyMetadataStream.listen((meta) {
+        if (slot == _active) _setNow(meta?.info?.title);
+      });
       slot.player.errorStream.listen((_) {
         if (slot == _active) {
           _fail('This station is not responding.');
@@ -43,7 +48,26 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
       });
     }
     _listenToSystem();
+    // With the screen off nobody can step to a neighbour, so they stop downloading.
+    AppLifecycleListener(
+      onHide: () {
+        _background = true;
+        _preloadRun++;
+        for (final slot in _slots) {
+          if (slot != _active) {
+            slot.station = null;
+            slot.player.stop();
+          }
+        }
+      },
+      onShow: () {
+        _background = false;
+        if (_wanted) _preload();
+      },
+    );
   }
+
+  bool _background = false;
 
   final Store store;
   final _fm = Fm();
@@ -74,6 +98,9 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
   VoidCallback? onStart;
 
   Station? station;
+
+  /// The song or show the station says is on air, when it says.
+  String? nowPlaying;
   PlayerStatus status = PlayerStatus.idle;
   String? error;
   bool speaker = false;
@@ -102,11 +129,8 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     station = next;
     error = null;
     _wanted = true;
-    mediaItem.add(MediaItem(
-      id: next.id,
-      title: next.title,
-      artist: next.isFm ? 'FM radio' : next.detail,
-    ));
+    nowPlaying = null;
+    _publishItem();
     // A ready neighbour starts at once, so there is nothing to announce.
     final ready = !next.isFm &&
         _slots.any((slot) =>
@@ -153,6 +177,7 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     if (request != _request) return;
     await slot.player.setVolume(1);
     unawaited(slot.player.play());
+    _setNow(slot.player.icyMetadata?.info?.title);
     // A neighbour was already playing silently, so no state change will announce it.
     final state = slot.player.playerState;
     if (state.processingState == ProcessingState.ready && state.playing) {
@@ -193,7 +218,7 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     final run = ++_preloadRun;
     final current = _active?.station;
     if (current == null || current.isFm) return;
-    final wanted = _neighbours(current);
+    final wanted = _background ? const <Station>[] : _neighbours(current);
     if (run != _preloadRun) return;
     for (final slot in _slots) {
       if (slot != _active && !wanted.any((item) => item.id == slot.station?.id)) {
@@ -263,7 +288,7 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
       final khz = await _fm.seek(up: up);
       station = Station.fm(khz);
       store.frequency = khz;
-      mediaItem.add(MediaItem(id: station!.id, title: station!.title));
+      _publishItem();
       notifyListeners();
     } on FmException catch (failure) {
       _fail(failure.message);
@@ -330,6 +355,7 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     if (!_wanted && _active == null && !_fm.isOn) return;
     _request++;
     _wanted = false;
+    nowPlaying = null;
     await _stopWeb();
     await _fm.stop();
     await (await AudioSession.instance).setActive(false);
@@ -351,6 +377,32 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     if (list.isEmpty) return;
     final at = list.indexWhere((item) => item.id == station?.id);
     await playStation(list[(at + step + list.length) % list.length], queue: list);
+  }
+
+  void _setNow(String? title) {
+    final clean = title?.trim();
+    final next = clean == null || clean.isEmpty ? null : clean;
+    if (next == nowPlaying) return;
+    nowPlaying = next;
+    _publishItem();
+    notifyListeners();
+  }
+
+  /// What the notification and lock screen show.
+  void _publishItem() {
+    final now = station;
+    if (now == null) return;
+    final logo = Uri.tryParse(now.logo);
+    mediaItem.add(MediaItem(
+      id: now.id,
+      title: nowPlaying ?? now.title,
+      artist: nowPlaying != null
+          ? now.name
+          : now.isFm
+              ? 'FM radio'
+              : now.detail,
+      artUri: logo != null && logo.hasScheme ? logo : null,
+    ));
   }
 
   void _fail(String message) {

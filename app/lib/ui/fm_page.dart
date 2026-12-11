@@ -5,6 +5,7 @@ import '../player.dart';
 import '../station.dart';
 import '../theme.dart';
 import 'station_tile.dart';
+import 'visual.dart';
 
 const _low = 87500;
 const _high = 108000;
@@ -24,18 +25,19 @@ class _FmPageState extends State<FmPage> {
 
   RadioPlayer get player => widget.player;
 
-  int get _khz => _dragging ??
+  int get _khz =>
+      _dragging ??
       ((player.station?.isFm ?? false)
           ? player.station!.khz!
           : player.store.frequency);
 
-  void _tune(int khz) =>
-      player.playStation(Station.fm(khz.clamp(_low, _high)));
+  void _tune(int khz) => player.playStation(Station.fm(khz.clamp(_low, _high)));
 
   @override
   Widget build(BuildContext context) {
     final khz = _khz;
-    final playingFm = (player.station?.isFm ?? false) &&
+    final playingFm =
+        (player.station?.isFm ?? false) &&
         player.status == PlayerStatus.playing;
     final scanned = player.store.scanned;
     return ListView(
@@ -44,19 +46,41 @@ class _FmPageState extends State<FmPage> {
         UnaCard(
           child: Column(
             children: [
-              ShaderMask(
-                shaderCallback: (bounds) => accent.createShader(bounds),
-                child: Text(
-                  Station.mhz(khz),
-                  style: const TextStyle(
-                    fontFamily: 'JetBrainsMono',
-                    fontSize: 64,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFFFFFFF),
-                  ),
+              SizedBox(
+                height: 170,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: RadioVisual(
+                        mode: (player.station?.isFm ?? false)
+                            ? visualModeOf(player)
+                            : VisualMode.idle,
+                        height: 170,
+                      ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ShaderMask(
+                          shaderCallback: (bounds) =>
+                              accent.createShader(bounds),
+                          child: Text(
+                            Station.mhz(khz),
+                            style: const TextStyle(
+                              fontFamily: 'JetBrainsMono',
+                              fontSize: 56,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFFFFFFF),
+                            ),
+                          ),
+                        ),
+                        const Text('MHz', style: TextStyle(color: muted)),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const Text('MHz', style: TextStyle(color: muted)),
               const SizedBox(height: 12),
               _Dial(
                 khz: khz,
@@ -72,15 +96,19 @@ class _FmPageState extends State<FmPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   UnaIconButton.outline(
-                    icon: const Icon(PhosphorIconsRegular.skipBack,
-                        semanticLabel: 'Seek down'),
+                    icon: const Icon(
+                      PhosphorIconsRegular.skipBack,
+                      semanticLabel: 'Seek down',
+                    ),
                     onPressed: playingFm
                         ? () => player.seekFm(up: false)
                         : null,
                   ),
                   UnaIconButton.ghost(
-                    icon: const Icon(PhosphorIconsRegular.minus,
-                        semanticLabel: 'Down 0.1'),
+                    icon: const Icon(
+                      PhosphorIconsRegular.minus,
+                      semanticLabel: 'Down 0.1',
+                    ),
                     onPressed: () => _tune(khz - 100),
                   ),
                   UnaIconButton(
@@ -93,15 +121,18 @@ class _FmPageState extends State<FmPage> {
                     onPressed: () => playingFm ? player.stop() : _tune(khz),
                   ),
                   UnaIconButton.ghost(
-                    icon: const Icon(PhosphorIconsRegular.plus,
-                        semanticLabel: 'Up 0.1'),
+                    icon: const Icon(
+                      PhosphorIconsRegular.plus,
+                      semanticLabel: 'Up 0.1',
+                    ),
                     onPressed: () => _tune(khz + 100),
                   ),
                   UnaIconButton.outline(
-                    icon: const Icon(PhosphorIconsRegular.skipForward,
-                        semanticLabel: 'Seek up'),
-                    onPressed:
-                        playingFm ? () => player.seekFm(up: true) : null,
+                    icon: const Icon(
+                      PhosphorIconsRegular.skipForward,
+                      semanticLabel: 'Seek up',
+                    ),
+                    onPressed: playingFm ? () => player.seekFm(up: true) : null,
                   ),
                 ],
               ),
@@ -121,9 +152,11 @@ class _FmPageState extends State<FmPage> {
                   Expanded(
                     child: UnaButton.outline(
                       onPressed: () => player.setSpeaker(!player.speaker),
-                      leading: Icon(player.speaker
-                          ? PhosphorIconsRegular.speakerHigh
-                          : PhosphorIconsRegular.headphones),
+                      leading: Icon(
+                        player.speaker
+                            ? PhosphorIconsRegular.speakerHigh
+                            : PhosphorIconsRegular.headphones,
+                      ),
                       child: Text(player.speaker ? 'Speaker' : 'Earphones'),
                     ),
                   ),
@@ -163,8 +196,11 @@ class _FmPageState extends State<FmPage> {
 
 /// A sliding tuning scale with a fixed needle.
 class _Dial extends StatefulWidget {
-  const _Dial(
-      {required this.khz, required this.onDrag, required this.onRelease});
+  const _Dial({
+    required this.khz,
+    required this.onDrag,
+    required this.onRelease,
+  });
 
   final int khz;
   final ValueChanged<int> onDrag;
@@ -195,9 +231,7 @@ class _DialState extends State<_Dial> {
         child: SizedBox(
           height: 72,
           width: double.infinity,
-          child: CustomPaint(
-            painter: _DialPainter(widget.khz, _pixelsPerStep),
-          ),
+          child: CustomPaint(painter: _DialPainter(widget.khz, _pixelsPerStep)),
         ),
       ),
     );
@@ -226,7 +260,10 @@ class _DialPainter extends CustomPainter {
           text: TextSpan(
             text: '${at ~/ 1000}',
             style: const TextStyle(
-                fontFamily: 'JetBrainsMono', fontSize: 12, color: muted),
+              fontFamily: 'JetBrainsMono',
+              fontSize: 12,
+              color: muted,
+            ),
           ),
           textDirection: TextDirection.ltr,
         )..layout();

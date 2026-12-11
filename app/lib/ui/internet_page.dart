@@ -16,8 +16,9 @@ class InternetPage extends StatefulWidget {
 }
 
 class _InternetPageState extends State<InternetPage> {
-  late final _channel =
-      TextEditingController(text: '${widget.store.nearbyChannel}');
+  late final _channel = TextEditingController(
+    text: '${widget.store.nearbyChannel}',
+  );
   late final _name = TextEditingController(text: widget.store.nearbyName);
   final _search = TextEditingController();
 
@@ -78,14 +79,18 @@ class _InternetPageState extends State<InternetPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(internet.live ? 'You are live' : 'Broadcast',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w700)),
+              Text(
+                internet.live ? 'You are live' : 'Broadcast',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 4),
               Text(
                 internet.live
                     ? 'Channel ${internet.liveChannel} · '
-                        '${internet.listeners} listening'
+                          '${internet.listeners} listening'
                     : 'Talk to anyone, anywhere, over the internet.',
                 style: const TextStyle(color: muted),
               ),
@@ -127,8 +132,10 @@ class _InternetPageState extends State<InternetPage> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text('On air now',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        const Text(
+          'On air now',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 8),
         UnaTextField(
           controller: _search,
@@ -142,8 +149,10 @@ class _InternetPageState extends State<InternetPage> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Semantics(
               liveRegion: true,
-              child: Text(internet.error!,
-                  style: const TextStyle(color: Color(0xFFFF8A8A))),
+              child: Text(
+                internet.error!,
+                style: const TextStyle(color: Color(0xFFFF8A8A)),
+              ),
             ),
           ),
         if (internet.notice != null)
@@ -151,7 +160,10 @@ class _InternetPageState extends State<InternetPage> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Semantics(
               liveRegion: true,
-              child: Text(internet.notice!, style: const TextStyle(color: teal)),
+              child: Text(
+                internet.notice!,
+                style: const TextStyle(color: teal),
+              ),
             ),
           ),
         if (channels.isEmpty)
@@ -182,13 +194,17 @@ class _InternetPageState extends State<InternetPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 UnaIconButton.ghost(
-                  icon: const Icon(PhosphorIconsRegular.flag,
-                      semanticLabel: 'Report this channel'),
+                  icon: const Icon(
+                    PhosphorIconsRegular.flag,
+                    semanticLabel: 'Report this channel',
+                  ),
                   onPressed: () => internet.report(channel),
                 ),
                 UnaIconButton.ghost(
-                  icon: const Icon(PhosphorIconsRegular.prohibit,
-                      semanticLabel: 'Block this broadcaster'),
+                  icon: const Icon(
+                    PhosphorIconsRegular.prohibit,
+                    semanticLabel: 'Block this broadcaster',
+                  ),
                   onPressed: () => internet.block(channel),
                 ),
                 UnaIconButton(

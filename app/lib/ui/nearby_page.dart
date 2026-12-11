@@ -4,6 +4,7 @@ import 'package:una/una.dart';
 import '../nearby/nearby.dart';
 import '../store.dart';
 import '../theme.dart';
+import 'visual.dart';
 
 class NearbyPage extends StatefulWidget {
   const NearbyPage({super.key, required this.nearby, required this.store});
@@ -16,8 +17,9 @@ class NearbyPage extends StatefulWidget {
 }
 
 class _NearbyPageState extends State<NearbyPage> {
-  late final _channel =
-      TextEditingController(text: '${widget.store.nearbyChannel}');
+  late final _channel = TextEditingController(
+    text: '${widget.store.nearbyChannel}',
+  );
   late final _name = TextEditingController(text: widget.store.nearbyName);
   final _search = TextEditingController();
 
@@ -40,8 +42,7 @@ class _NearbyPageState extends State<NearbyPage> {
   void _goLive() {
     final number = int.tryParse(_channel.text.trim());
     if (number == null || number < 1 || number > 999) {
-      setState(() =>
-          nearby.error = 'Choose a channel number from 1 to 999.');
+      setState(() => nearby.error = 'Choose a channel number from 1 to 999.');
       return;
     }
     widget.store.nearbyChannel = number;
@@ -66,20 +67,29 @@ class _NearbyPageState extends State<NearbyPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(nearby.live ? 'You are live' : 'Broadcast',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w700)),
+              Text(
+                nearby.live ? 'You are live' : 'Broadcast',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 4),
               Text(
                 nearby.live
                     ? 'Channel ${nearby.liveChannel} · '
-                        '${nearby.listeners} listening'
+                          '${nearby.listeners} listening'
                     : 'Talk to phones on the same Wi-Fi or hotspot. '
-                        'No internet needed.',
+                          'No internet needed.',
                 style: const TextStyle(color: muted),
               ),
               const SizedBox(height: 12),
               if (nearby.live) ...[
+                RadioVisual(
+                  mode: VisualMode.playing,
+                  level: nearby.level,
+                  height: 130,
+                ),
                 _Meter(level: nearby.level),
                 const SizedBox(height: 12),
                 UnaButton.destructive(
@@ -121,14 +131,17 @@ class _NearbyPageState extends State<NearbyPage> {
         Row(
           children: [
             const Expanded(
-              child: Text('Broadcasts nearby',
-                  style:
-                      TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              child: Text(
+                'Broadcasts nearby',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
             ),
             if (nearby.finding) const UnaSpinner(size: 16),
             UnaIconButton.ghost(
-              icon: const Icon(PhosphorIconsRegular.arrowClockwise,
-                  semanticLabel: 'Look again'),
+              icon: const Icon(
+                PhosphorIconsRegular.arrowClockwise,
+                semanticLabel: 'Look again',
+              ),
               onPressed: nearby.refresh,
             ),
           ],
@@ -146,8 +159,10 @@ class _NearbyPageState extends State<NearbyPage> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Semantics(
               liveRegion: true,
-              child: Text(nearby.error!,
-                  style: const TextStyle(color: Color(0xFFFF8A8A))),
+              child: Text(
+                nearby.error!,
+                style: const TextStyle(color: Color(0xFFFF8A8A)),
+              ),
             ),
           ),
         if (channels.isEmpty)
@@ -156,7 +171,7 @@ class _NearbyPageState extends State<NearbyPage> {
             child: Text(
               wanted == null
                   ? 'No broadcasts found. Join the same Wi-Fi or hotspot as '
-                      'the broadcaster.'
+                        'the broadcaster.'
                   : 'Channel $wanted is not live on this network.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: muted),

@@ -33,29 +33,39 @@ class Directory {
     throw Exception('Station directory unreachable: $failure');
   }
 
+  /// [order] is a Radio Browser sort: clickcount, votes or bitrate.
   Future<List<Station>> search({
     required String country,
     String name = '',
+    String order = 'clickcount',
   }) async {
     final rows = await _get('/json/stations/search', {
       if (country.isNotEmpty) 'countrycode': country,
       if (name.isNotEmpty) 'name': name,
-      'order': 'clickcount',
+      'order': order,
       'reverse': 'true',
       'hidebroken': 'true',
       'limit': '100',
     });
+    String text(Object? value) => value is String ? value.trim() : '';
     return [
       for (final row in rows.cast<Map<String, dynamic>>())
-        if ((row['url_resolved'] as String? ?? '').isNotEmpty &&
-            (row['name'] as String? ?? '').trim().isNotEmpty)
+        if (text(row['url_resolved']).isNotEmpty && text(row['name']).isNotEmpty)
           Station.online(
-            name: (row['name'] as String).trim(),
-            url: row['url_resolved'] as String,
-            detail: [
-              row['language'] as String? ?? '',
-              row['state'] as String? ?? '',
-            ].where((part) => part.isNotEmpty).join(' · '),
+            name: text(row['name']),
+            url: text(row['url_resolved']),
+            detail: [text(row['language']), text(row['state'])]
+                .where((part) => part.isNotEmpty)
+                .join(' · '),
+            logo: text(row['favicon']),
+            tags: [
+              for (final tag in text(row['tags']).split(','))
+                if (tag.trim().isNotEmpty) tag.trim().toLowerCase(),
+            ].take(6).toList(),
+            codec: text(row['codec']),
+            bitrate: (row['bitrate'] as num?)?.toInt() ?? 0,
+            country: text(row['country']),
+            votes: (row['votes'] as num?)?.toInt() ?? 0,
           ),
     ];
   }

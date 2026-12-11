@@ -49,6 +49,7 @@ dependencies:
   flutter_pcm_sound: ^3.3.3
   flutter_foreground_task: ^11.0.3
   livekit_client: ^2.15.0
+  flame: ^1.38.2
 dependency_overrides:
   just_audio:
     path: packages/just_audio
