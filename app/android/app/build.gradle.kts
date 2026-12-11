@@ -27,6 +27,17 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Every phone this runs on is 64-bit ARM; other copies of the native libraries only add size.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Libraries such as WebRTC ship copies for every CPU type; these phones need only arm64.
+            excludes += setOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**", "lib/armeabi/**")
+        }
     }
 
     buildTypes {
