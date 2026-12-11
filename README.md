@@ -4,13 +4,13 @@
 
 # Radio
 
-**Offline FM from your phone's own chip. Live internet radio from anywhere. Live broadcasts between phones.**<br>
+**Offline FM from your phone's own chip. Live internet radio from anywhere.**<br>
 One Android app. No account.
 
 ![Flutter](https://img.shields.io/badge/Flutter-3.50-2FE3C8?style=flat-square&labelColor=07090D)
 ![Android](https://img.shields.io/badge/Android-arm64-7C66FF?style=flat-square&labelColor=07090D)
 ![UI](https://img.shields.io/badge/UI-Una_0.1.3-2FE3C8?style=flat-square&labelColor=07090D)
-![Status](https://img.shields.io/badge/status-all_3_stages_built-7C66FF?style=flat-square&labelColor=07090D)
+![Status](https://img.shields.io/badge/status-FM_and_online_radio-7C66FF?style=flat-square&labelColor=07090D)
 
 </div>
 
@@ -29,7 +29,8 @@ does not let ordinary apps reach the FM chip even where it exists. This project 
 
 1. It drives the Qualcomm FM chip directly on phones that have one, through a small root helper.
 2. It wraps that in a normal radio app that also plays internet stations, so the same app is useful on every phone.
-3. It lets people with the app talk to each other live, on the same Wi-Fi with no internet, or over the internet.
+3. It also contains a live broadcast feature between phones, built but switched off in the app for now (see
+   [Broadcasting](#broadcasting)).
 
 ## Features
 
@@ -60,6 +61,10 @@ does not give an app the audio of what it plays; on a live broadcast it follows 
 **No account.** Favourites and last settings are stored on the phone.
 
 ## Broadcasting
+
+> **Currently hidden.** The Nearby and Internet tabs are built but not shown in the app. Nearby was tested between two
+> phones; Internet has only run against a local server. The code, the server and the permissions are still here. To bring them back, add `NearbyPage` and
+> `InternetPage` to the tabs in `app/lib/main.dart`.
 
 Anyone with the app can go live on a channel number from 1 to 999 and anyone else can tune in.
 
@@ -156,7 +161,7 @@ cp out/fmhelper.jar ../app/assets/fm/
 cd ../app
 flutter pub get
 flutter build apk --release --target-platform android-arm64 \
-  --dart-define=SERVER_URL=http://<server address>:8080/    # optional, enables the Internet tab
+  --dart-define=SERVER_URL=http://<server address>:8080/    # optional, used by the hidden Internet tab
 ```
 
 The APK is written to `app/build/app/outputs/flutter-apk/app-release.apk`.
@@ -167,14 +172,14 @@ The APK is written to `app/build/app/outputs/flutter-apk/app-release.apk`.
 Radio/
 ├── app/                        Flutter app
 │   ├── lib/
-│   │   ├── main.dart           Tabs: Online, FM, Saved, Nearby, Internet
+│   │   ├── main.dart           Tabs: Online, FM, Saved (Nearby and Internet are built but hidden)
 │   │   ├── player.dart         One player for FM and internet radio, three-each-side preloading
 │   │   ├── fm.dart             Talks to the root helper
 │   │   ├── directory.dart      Radio Browser client
 │   │   ├── station.dart        Station data: logo, tags, bitrate, country, votes
 │   │   ├── store.dart          Favourites and settings on the phone
-│   │   ├── nearby/             Wi-Fi broadcasting and listening, foreground service
-│   │   ├── internet/           Serverpod and LiveKit broadcasting and listening
+│   │   ├── nearby/             Wi-Fi broadcasting and listening, foreground service (hidden)
+│   │   ├── internet/           Serverpod and LiveKit broadcasting and listening (hidden)
 │   │   └── ui/                 Screens, station rows, the Flame display and the logo colours
 │   ├── assets/fm/              The helper (jar and launcher script) bundled into the app
 │   └── packages/               Local copies: just_audio (speaker selection), flutter_pcm_sound (newer SDK)
@@ -194,10 +199,11 @@ Radio/
 ## Roadmap
 
 - [x] **Stage 1:** offline FM and internet radio
-- [x] **Stage 2:** nearby broadcast over Wi-Fi or a phone hotspot, with no internet needed
-- [x] **Stage 3:** internet broadcast with Serverpod and LiveKit
+- [x] **Stage 2:** nearby broadcast over Wi-Fi or a phone hotspot, with no internet needed (built, hidden)
+- [x] **Stage 3:** internet broadcast with Serverpod and LiveKit (built, hidden)
+- [ ] Show the broadcast tabs again
 - [ ] Host the Radio server publicly
-- [ ] Screenshots of the FM, Nearby and Internet screens
+- [ ] Screenshots of the FM screen
 
 ## Notes
 
