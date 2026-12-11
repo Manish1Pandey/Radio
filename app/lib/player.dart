@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -12,6 +11,9 @@ import 'station.dart';
 import 'store.dart';
 
 enum PlayerStatus { idle, loading, playing, stopped }
+
+/// Stations kept connected on each side of the one playing.
+const _window = 3;
 
 /// The one player behind the screens and the notification. FM and internet
 /// radio never play at the same time.
@@ -45,10 +47,10 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
 
   final Store store;
   final _fm = Fm();
-  // Three players: the station playing plus the ones either side of it in the
+  // Seven players: the station playing plus three either side of it in the
   // list, kept connected and silent so that stepping to them is instant.
   final _slots = List.generate(
-    3,
+    _window * 2 + 1,
     (_) => _Slot(AudioPlayer(
       // The app handles focus itself, so silent neighbours cannot pause each other.
       handleInterruptions: false,
@@ -68,6 +70,9 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
   List<Station> _queue = const [];
   int _preloadRun = 0;
 
+  /// Called when playback starts, so nearby listening can stop.
+  VoidCallback? onStart;
+
   Station? station;
   PlayerStatus status = PlayerStatus.idle;
   String? error;
@@ -80,16 +85,18 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.music());
     // just_audio handles calls and unplugging itself; FM has to be told.
+    // Radio does not resume by itself: a call or another app stops it.
     session.interruptionEventStream.listen((event) {
-      if (event.begin && (station?.isFm ?? false)) stop();
+      if (event.begin && event.type != AudioInterruptionType.duck && _wanted) stop();
     });
     session.becomingNoisyEventStream.listen((_) {
-      if (station?.isFm ?? false) stop();
+      if (_wanted) stop();
     });
   }
 
   Future<void> playStation(Station next, {List<Station>? queue}) async {
     if (scanning) return;
+    onStart?.call();
     if (queue != null) _queue = [for (final item in queue) if (!item.isFm) item];
     final request = ++_request;
     station = next;
@@ -113,9 +120,13 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     try {
       if (next.isFm) {
         await _stopWeb();
-        await _startFm(next.khz!);
+        await _startFm(next.khz!, request);
         if (request == _request) _set(PlayerStatus.playing);
       } else {
+        final session = await AudioSession.instance;
+        if (!await session.setActive(true)) {
+          throw const FmException('Another app is using audio.');
+        }
         await _fm.stop();
         await _playOnline(next, request);
       }
@@ -154,9 +165,17 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
   List<Station> _neighbours(Station around) {
     final at = _queue.indexWhere((item) => item.id == around.id);
     if (at < 0 || _queue.length < 2) return const [];
-    final next = _queue[(at + 1) % _queue.length];
-    final before = _queue[(at - 1 + _queue.length) % _queue.length];
-    return before.id == next.id ? [next] : [next, before];
+    // Nearest first, alternating forwards and back, without repeats.
+    final result = <Station>[];
+    for (var step = 1; step <= _window; step++) {
+      for (final index in [at + step, at - step]) {
+        final item = _queue[(index % _queue.length + _queue.length) % _queue.length];
+        if (item.id != around.id && !result.any((have) => have.id == item.id)) {
+          result.add(item);
+        }
+      }
+    }
+    return result;
   }
 
   _Slot _freeSlot(Set<String> wanted, String keep) => _slots.firstWhere(
@@ -167,18 +186,14 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
         orElse: () => _slots.firstWhere((slot) => slot != _active),
       );
 
-  Future<bool> _onWifi() async {
-    final links = await Connectivity().checkConnectivity();
-    return links.contains(ConnectivityResult.wifi) ||
-        links.contains(ConnectivityResult.ethernet);
-  }
+  String? _retriedFor;
 
-  /// Connects the neighbours silently. Wi-Fi only, because each one downloads audio.
+  /// Connects the neighbours silently so that stepping to them is instant.
   Future<void> _preload() async {
     final run = ++_preloadRun;
     final current = _active?.station;
     if (current == null || current.isFm) return;
-    final wanted = await _onWifi() ? _neighbours(current) : const <Station>[];
+    final wanted = _neighbours(current);
     if (run != _preloadRun) return;
     for (final slot in _slots) {
       if (slot != _active && !wanted.any((item) => item.id == slot.station?.id)) {
@@ -186,24 +201,41 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
         await slot.player.stop();
       }
     }
+    if (run != _preloadRun) return;
+    final loading = <Future<void>>[];
     for (final item in wanted) {
       if (_slots.any((slot) => slot.station?.id == item.id)) continue;
       final slot = _slots.where((s) => s != _active && s.station == null).firstOrNull;
-      if (slot == null) return;
+      if (slot == null) break;
       slot.station = item;
-      try {
-        await slot.player.setVolume(0);
-        await slot.player.setUrl(item.url!).timeout(const Duration(seconds: 20));
-        if (run != _preloadRun) return;
-        unawaited(slot.player.play());
-      } catch (_) {
-        slot.station = null; // it will load normally when chosen
+      loading.add(_connect(slot, item, current));
+    }
+    await Future.wait(loading);
+  }
+
+  Future<void> _connect(_Slot slot, Station item, Station current) async {
+    try {
+      await slot.player.setVolume(0);
+      await slot.player.setUrl(item.url!).timeout(const Duration(seconds: 20));
+      // A newer pass may have taken over, but this one still has to start it:
+      // a connected station left paused would go stale.
+      if (slot.station?.id != item.id) return;
+      unawaited(slot.player.play());
+    } catch (_) {
+      if (slot.station?.id == item.id) slot.station = null; // loads normally when chosen
+      // Try once more shortly: a busy stream often answers the second time.
+      if (_retriedFor != current.id) {
+        _retriedFor = current.id;
+        Timer(const Duration(seconds: 6), () {
+          if (_active?.station?.id == current.id) _preload();
+        });
       }
     }
   }
 
   Future<void> _stopWeb() async {
     _preloadRun++;
+    _retriedFor = null;
     _active = null;
     for (final slot in _slots) {
       slot.station = null;
@@ -211,13 +243,16 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
     }
   }
 
-  Future<void> _startFm(int khz) async {
+  Future<void> _startFm(int khz, int request) async {
     final session = await AudioSession.instance;
     if (!await session.setActive(true)) {
       throw const FmException('Another app is using audio.');
     }
     await _fm.start();
+    // A newer tap replaced this one while the chip was starting.
+    if (request != _request) return;
     await _fm.tune(khz);
+    if (request != _request) return;
     store.frequency = khz;
     await _fm.output(speaker: speaker);
   }
@@ -291,6 +326,8 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
 
   @override
   Future<void> stop() async {
+    // Nothing to stop: leave the audio session alone, other features may be using it.
+    if (!_wanted && _active == null && !_fm.isOn) return;
     _request++;
     _wanted = false;
     await _stopWeb();
@@ -319,8 +356,8 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
   void _fail(String message) {
     _wanted = false;
     error = message;
-    _stopWeb();
-    _fm.stop();
+    unawaited(_stopWeb().catchError((_) {}));
+    unawaited(_fm.stop().catchError((_) {}));
     _set(PlayerStatus.stopped);
   }
 
@@ -343,7 +380,7 @@ class RadioPlayer extends BaseAudioHandler with ChangeNotifier {
   }
 }
 
-/// One of the three players, and the station it currently holds.
+/// One of the players, and the station it currently holds.
 class _Slot {
   _Slot(this.player);
 

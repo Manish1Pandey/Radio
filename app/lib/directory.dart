@@ -47,7 +47,8 @@ class Directory {
     });
     return [
       for (final row in rows.cast<Map<String, dynamic>>())
-        if ((row['url_resolved'] as String? ?? '').isNotEmpty)
+        if ((row['url_resolved'] as String? ?? '').isNotEmpty &&
+            (row['name'] as String? ?? '').trim().isNotEmpty)
           Station.online(
             name: (row['name'] as String).trim(),
             url: row['url_resolved'] as String,
@@ -63,7 +64,8 @@ class Directory {
     final rows = await _get('/json/countries', {'hidebroken': 'true'});
     final byCode = <String, String>{
       for (final row in rows.cast<Map<String, dynamic>>())
-        if ((row['iso_3166_1'] as String? ?? '').length == 2)
+        if ((row['iso_3166_1'] as String? ?? '').length == 2 &&
+            row['name'] is String)
           row['iso_3166_1'] as String: row['name'] as String,
     };
     return [for (final entry in byCode.entries) (code: entry.key, name: entry.value)]

@@ -1,0 +1,10 @@
+### A channel number that is shut for a while.
+class: ClosedChannel
+table: closed_channel
+fields:
+  channel: int
+  until: DateTime
+  reason: String
+indexes:
+  closed_channel_number:
+    fields: channel

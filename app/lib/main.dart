@@ -3,10 +3,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 import 'package:una/una.dart';
 
+import 'internet/internet.dart';
+import 'nearby/nearby.dart';
 import 'player.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'ui/fm_page.dart';
+import 'ui/internet_page.dart';
+import 'ui/nearby_page.dart';
 import 'ui/online_page.dart';
 import 'ui/station_tile.dart';
 
@@ -21,13 +25,35 @@ Future<void> main() async {
       androidNotificationOngoing: true,
     ),
   );
-  runApp(RadioApp(player: player));
+  final nearby = Nearby();
+  final internet = Internet(store);
+  // Only one thing plays at a time.
+  nearby.onStart = () {
+    player.stop();
+    internet.stopAll();
+  };
+  internet.onStart = () {
+    player.stop();
+    nearby.stopAll();
+  };
+  player.onStart = () {
+    nearby.stopAll();
+    internet.stopAll();
+  };
+  runApp(RadioApp(player: player, nearby: nearby, internet: internet));
 }
 
 class RadioApp extends StatelessWidget {
-  const RadioApp({super.key, required this.player});
+  const RadioApp({
+    super.key,
+    required this.player,
+    required this.nearby,
+    required this.internet,
+  });
 
   final RadioPlayer player;
+  final Nearby nearby;
+  final Internet internet;
 
   @override
   Widget build(BuildContext context) {
@@ -35,15 +61,22 @@ class RadioApp extends StatelessWidget {
       title: 'Radio',
       theme: radioTheme(),
       darkTheme: radioTheme(),
-      home: Home(player: player),
+      home: Home(player: player, nearby: nearby, internet: internet),
     );
   }
 }
 
 class Home extends StatefulWidget {
-  const Home({super.key, required this.player});
+  const Home({
+    super.key,
+    required this.player,
+    required this.nearby,
+    required this.internet,
+  });
 
   final RadioPlayer player;
+  final Nearby nearby;
+  final Internet internet;
 
   @override
   State<Home> createState() => _HomeState();
@@ -58,7 +91,7 @@ class _HomeState extends State<Home> {
     return UnaScaffold(
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: Listenable.merge([player, player.store]),
+          listenable: Listenable.merge([player, player.store, widget.nearby, widget.internet]),
           builder: (context, _) => Column(
             children: [
               Padding(
@@ -68,6 +101,8 @@ class _HomeState extends State<Home> {
                     UnaSegment(value: 0, label: Text('FM')),
                     UnaSegment(value: 1, label: Text('Online')),
                     UnaSegment(value: 2, label: Text('Favourites')),
+                    UnaSegment(value: 3, label: Text('Nearby')),
+                    UnaSegment(value: 4, label: Text('Internet')),
                   ],
                   value: _tab,
                   onChanged: (value) => setState(() => _tab = value),
@@ -81,6 +116,8 @@ class _HomeState extends State<Home> {
                     FmPage(player: player),
                     OnlinePage(player: player),
                     _Favourites(player: player),
+                    NearbyPage(nearby: widget.nearby, store: player.store),
+                    InternetPage(internet: widget.internet, store: player.store),
                   ],
                 ),
               ),

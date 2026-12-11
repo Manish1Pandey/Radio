@@ -1,0 +1,11 @@
+### A listener's report about a channel.
+class: ChannelReport
+table: channel_report
+fields:
+  channel: int
+  ### The reporting phone.
+  deviceId: String
+  ### The broadcasting phone at the time, when known.
+  broadcasterId: String?
+  reason: String
+  createdAt: DateTime

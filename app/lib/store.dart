@@ -10,12 +10,20 @@ class Store extends ChangeNotifier {
   Store(this._prefs)
       : favourites = [
           for (final item in _prefs.getStringList('favourites') ?? <String>[])
-            Station.fromJson(jsonDecode(item) as Map<String, Object?>),
+            ?_readStation(item),
         ],
         scanned = [
           for (final item in _prefs.getStringList('scanned') ?? <String>[])
-            int.parse(item),
+            ?int.tryParse(item),
         ];
+
+  static Station? _readStation(String item) {
+    try {
+      return Station.fromJson(jsonDecode(item) as Map<String, Object?>);
+    } catch (_) {
+      return null; // a damaged entry must not stop the app opening
+    }
+  }
 
   final SharedPreferences _prefs;
   final List<Station> favourites;
@@ -26,6 +34,25 @@ class Store extends ChangeNotifier {
 
   String get country => _prefs.getString('country') ?? 'IN';
   set country(String code) => _prefs.setString('country', code);
+
+  int get nearbyChannel => _prefs.getInt('nearbyChannel') ?? 1;
+  set nearbyChannel(int number) => _prefs.setInt('nearbyChannel', number);
+
+  String get nearbyName => _prefs.getString('nearbyName') ?? '';
+  set nearbyName(String name) => _prefs.setString('nearbyName', name);
+
+  /// Random id for this install, used by the server to block abuse.
+  String get deviceId => _prefs.getString('deviceId') ?? '';
+  set deviceId(String id) => _prefs.setString('deviceId', id);
+
+  Set<String> get blockedBroadcasters =>
+      (_prefs.getStringList('blockedBroadcasters') ?? <String>[]).toSet();
+
+  void blockBroadcaster(String id) {
+    if (id.isEmpty) return;
+    _prefs.setStringList('blockedBroadcasters', [...blockedBroadcasters, id]);
+    notifyListeners();
+  }
 
   bool isFavourite(Station station) =>
       favourites.any((item) => item.id == station.id);

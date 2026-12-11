@@ -89,13 +89,17 @@ class Fm {
     final process = _process;
     if (process == null) throw const FmException('FM is off.');
     final reply = _lines.stream
-        .firstWhere((line) => line.startsWith(expect) || line == 'exit')
+        .firstWhere((line) =>
+            line.startsWith(expect) || line == 'exit' || line.startsWith('error '))
         .timeout(timeout);
     process.stdin.writeln(command);
     try {
       final line = await reply;
       if (line == 'exit') {
         throw const FmException(_unavailable);
+      }
+      if (line.startsWith('error ')) {
+        throw const FmException('The FM radio could not do that.');
       }
       return line;
     } on TimeoutException {
@@ -121,8 +125,12 @@ class Fm {
     final process = _process;
     if (process == null) return;
     _process = null;
-    process.stdin.writeln('quit');
-    await process.stdin.close();
+    try {
+      process.stdin.writeln('quit');
+      await process.stdin.close();
+    } catch (_) {
+      // The controller already ended.
+    }
     await process.exitCode.timeout(const Duration(seconds: 5), onTimeout: () {
       process.kill();
       return -1;

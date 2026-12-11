@@ -109,7 +109,12 @@ public final class FmHelper {
         switch (part[0]) {
             case "on": on(); break;
             case "tune": say("ok tune " + radio.setStation(Integer.parseInt(part[1]))); break;
-            case "seek": say("ok seek " + radio.searchStations(0, 1, part[1].equals("up") ? 1 : 0)); break;
+            case "seek":
+                // If the chip cannot start a search, report where it already is so the app never waits.
+                if (!radio.searchStations(0, 1, part[1].equals("up") ? 1 : 0)) {
+                    say("event found " + radio.getTunedFrequency());
+                }
+                break;
             case "signal": say("signal " + radio.getTunedFrequency() + " " + radio.getRssi()); break;
             case "output": output = part[1].equals("speaker") ? SPEAKER : EARPHONES; play(); break;
             case "play": play(); break;
@@ -160,8 +165,8 @@ public final class FmHelper {
                     followVolume();
                     Thread.sleep(250);
                 } catch (Exception error) {
-                    say("error " + error);
-                    return;
+                    // A failed volume read must not end the watcher or reach the app as a reply.
+                    try { Thread.sleep(1000); } catch (InterruptedException stop) { return; }
                 }
             }
         });

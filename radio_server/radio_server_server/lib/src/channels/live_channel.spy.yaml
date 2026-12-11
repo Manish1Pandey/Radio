@@ -1,0 +1,8 @@
+### A channel that is on air now.
+class: LiveChannel
+fields:
+  number: int
+  name: String
+  ### Lets a listener block this broadcaster on their own phone.
+  broadcasterId: String
+  listeners: int

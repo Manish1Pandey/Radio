@@ -1,0 +1,12 @@
+### A phone that may no longer broadcast or listen.
+class: BlockedDevice
+table: blocked_device
+fields:
+  ### The random id the app generated for this install.
+  deviceId: String
+  reason: String
+  createdAt: DateTime
+indexes:
+  blocked_device_id_unique:
+    fields: deviceId
+    unique: true

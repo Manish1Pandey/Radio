@@ -1,0 +1,7 @@
+### Permission to join one channel.
+class: ChannelTicket
+fields:
+  ### The LiveKit address to connect to.
+  url: String
+  ### A signed, short-lived pass for this phone and this channel only.
+  token: String

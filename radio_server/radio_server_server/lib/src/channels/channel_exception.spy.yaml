@@ -1,0 +1,4 @@
+### A refusal the app can show to the person, such as "Channel 7 is already on air."
+exception: ChannelException
+fields:
+  message: String

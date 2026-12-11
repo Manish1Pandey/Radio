@@ -1,0 +1,30 @@
+services:
+  # Development services
+  postgres:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "8090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: radio_server
+      POSTGRES_PASSWORD: "UApK-XoE9jww-ug_T_hPVaTee9wf5o8Z"
+    volumes:
+      - radio_server_data:/var/lib/postgresql/data
+
+
+  # Test services
+  postgres_test:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "9090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: radio_server_test
+      POSTGRES_PASSWORD: "OXM1vOGmeQiJLfOITvDBaf9JhKp_4hhn"
+    volumes:
+      - radio_server_test_data:/var/lib/postgresql/data
+
+
+volumes:
+  radio_server_data:
+  radio_server_test_data:
