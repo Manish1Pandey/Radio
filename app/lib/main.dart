@@ -9,8 +9,6 @@ import 'player.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'ui/fm_page.dart';
-import 'ui/internet_page.dart';
-import 'ui/nearby_page.dart';
 import 'ui/online_page.dart';
 import 'ui/palette.dart';
 import 'ui/station_tile.dart';
@@ -110,8 +108,6 @@ class _HomeState extends State<Home> {
                     UnaSegment(value: 0, label: Text('Online')),
                     UnaSegment(value: 1, label: Text('FM')),
                     UnaSegment(value: 2, label: Text('Saved')),
-                    UnaSegment(value: 3, label: Text('Nearby')),
-                    UnaSegment(value: 4, label: Text('Internet')),
                   ],
                   value: _tab,
                   onChanged: (value) => setState(() => _tab = value),
@@ -127,11 +123,6 @@ class _HomeState extends State<Home> {
                       OnlinePage(player: player),
                       FmPage(player: player),
                       _Favourites(player: player),
-                      NearbyPage(nearby: widget.nearby, store: player.store),
-                      InternetPage(
-                        internet: widget.internet,
-                        store: player.store,
-                      ),
                     ].indexed)
                       TickerMode(enabled: index == _tab, child: page),
                   ],
